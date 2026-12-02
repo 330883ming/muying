@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>qa-gcard</title></head>
+<body style="margin:0;background:#0A0420">
+<div id="out" style="color:#fff;font:12px monospace">PENDING</div>
+<iframe id="f" src="/index.html" style="width:390px;height:760px;border:0"></iframe>
+<script>
+const f = document.getElementById('f'), out = document.getElementById('out');
+f.addEventListener('load', () => {
+  setTimeout(() => {
+    try{
+      const w = f.contentWindow, d = w.document;
+      const html = w.eval("aiGoodsMiniCard(PRODUCTS.find(p=>p.id===28)) + aiGoodsMiniCard(PRODUCTS.find(p=>p.id===1))");
+      const box = d.createElement('div');
+      box.id = 'qaBox';
+      box.style.cssText = 'position:fixed;left:12px;right:12px;top:96px;z-index:99999;background:#1B0F3C;padding:12px;border-radius:16px;border:1px solid rgba(0,240,255,.3)';
+      box.innerHTML = html;
+      d.body.appendChild(box);
+      out.textContent = 'QA_OK ' + (box.querySelectorAll('.ai-gbrand').length) + ' brand rows';
+    }catch(e){ out.textContent = 'QA_ERROR ' + e.message; }
+  }, 4500);
+});
+</script>
+</body></html>

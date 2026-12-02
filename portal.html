@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贝优芽 · 一体化预览（App + 运营后台）</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+    display:flex;flex-direction:column;
+    background:#FBF7F9;
+  }
+
+  /* ============ 顶栏 ============ */
+  .top{
+    flex:0 0 54px;display:flex;align-items:center;gap:16px;
+    padding:0 18px;background:#fff;
+    border-bottom:1px solid #F3E0E9;z-index:5;
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .ic{
+    width:34px;height:34px;border-radius:11px;
+    background:linear-gradient(135deg,#FF9CBA,#FF4E82);color:#fff;
+    display:grid;place-items:center;box-shadow:0 5px 12px rgba(255,78,130,.3);
+  }
+  .brand b{font-size:14.5px;letter-spacing:.4px;color:#2B2429;display:block;line-height:1.25}
+  .brand span{font-size:9.5px;color:#B998A5;letter-spacing:1.6px;display:block}
+
+  .seg{display:flex;background:#FFF1F5;border-radius:999px;padding:4px;margin-left:8px}
+  .seg button{
+    height:32px;padding:0 16px;border-radius:999px;border:0;background:transparent;
+    font-size:12.5px;color:#B47E90;cursor:pointer;font-family:inherit;font-weight:700;
+    display:flex;align-items:center;gap:7px;transition:.18s;white-space:nowrap;
+  }
+  .seg button svg{width:14px;height:14px}
+  .seg button:hover{color:#E8325F}
+  .seg button.on{background:#fff;color:#E8325F;box-shadow:0 4px 10px rgba(255,78,130,.22)}
+  .seg button kbd{
+    font-family:inherit;font-size:9.5px;background:rgba(232,50,95,.08);
+    border-radius:5px;padding:1px 5px;margin-left:2px;font-weight:600;
+  }
+  .seg button.on kbd{background:#FFF0F5}
+
+  .sp{flex:1}
+
+  /* 后台模式下隐藏顶部品牌，避免与后台侧栏 Logo 重复 */
+  body[data-mode="admin"] .brand{display:none}
+  body[data-mode="admin"] .seg{margin-left:0}
+
+  .chip{
+    font-size:11px;color:#C797A6;background:#FFF1F5;
+    padding:7px 13px;border-radius:999px;font-variant-numeric:tabular-nums;
+    display:flex;align-items:center;gap:6px;white-space:nowrap;
+  }
+  .chip svg{width:12px;height:12px}
+
+  .fs{
+    width:34px;height:34px;border-radius:50%;border:0;cursor:pointer;
+    background:#FFF1F5;color:#E8325F;display:grid;place-items:center;transition:.16s;
+  }
+  .fs:hover{background:#FFDCE9}
+  .fs svg{width:15px;height:15px}
+
+  /* App 导购的大模型接入状态 */
+  .ai-chip{
+    display:flex;align-items:center;gap:7px;cursor:pointer;font-family:inherit;
+    font-size:11px;font-weight:700;white-space:nowrap;
+    padding:7px 12px;border-radius:999px;border:1px solid transparent;transition:.16s;
+  }
+  .ai-chip .dt{width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
+  .ai-chip.off{background:#F5F0F3;border-color:#EDE2E7;color:#A88D98}
+  .ai-chip.real{background:#EAF8F1;border-color:#CFEEDD;color:#2C8761}
+  .ai-chip.demo{background:#F7F3FD;border-color:#E6DDF5;color:#7964A9}
+  .ai-chip:hover{filter:brightness(.97);box-shadow:0 3px 10px rgba(90,60,75,.09)}
+
+  /* 一键打开两端 AI 导购联动 */
+  .link-chip{
+    display:flex;align-items:center;gap:7px;cursor:pointer;font-family:inherit;
+    font-size:11px;font-weight:800;white-space:nowrap;color:#fff;
+    padding:7px 13px;border-radius:999px;border:0;
+    background:linear-gradient(100deg,#FF7BA5,#E8325F);transition:.16s;
+    box-shadow:0 3px 10px rgba(232,50,95,.18);
+  }
+  .link-chip:hover{filter:brightness(1.05);box-shadow:0 5px 14px rgba(232,50,95,.28)}
+  .link-chip svg{width:13px;height:13px}
+  .link-chip kbd{
+    font:inherit;font-size:9px;opacity:.75;border:1px solid rgba(255,255,255,.55);
+    border-radius:4px;padding:0 3px;line-height:14px;
+  }
+  .link-chip .ld{width:7px;height:7px;border-radius:50%;background:#fff;flex:0 0 auto}
+  .link-chip.live .ld{animation:livePulse .8s infinite}
+  @keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.6)}}
+
+  /* ============ 舞台 ============ */
+  .stage{flex:1;position:relative;overflow:hidden;min-height:0}
+  .stage[data-mode="app"]{
+    background:
+      radial-gradient(700px 460px at 18% 8%, #FFE3EE 0%, transparent 60%),
+      radial-gradient(620px 420px at 85% 92%, #FFEAF2 0%, transparent 62%),
+      linear-gradient(160deg,#FFF6F9,#FDEFF4);
+  }
+  .stage[data-mode="admin"]{background:#FBF7F9}
+
+  /* 视图 = 面板（单模式铺满 / 并排模式分栏） */
+  .view{position:absolute;inset:0;display:none;flex-direction:column;min-width:0;min-height:0}
+  .view.on{display:flex}
+
+  .pane-cap{
+    display:none;align-items:center;gap:8px;flex:0 0 34px;
+    padding:0 14px;font-size:11px;font-weight:700;color:#B47E90;
+    background:rgba(255,255,255,.8);backdrop-filter:blur(4px);
+    border-bottom:1px solid #F6E6ED;letter-spacing:.4px;
+  }
+  .pane-cap .dot{
+    width:7px;height:7px;border-radius:50%;flex:0 0 auto;
+    background:linear-gradient(135deg,#FF9CBA,#FF4E82);
+    box-shadow:0 0 0 3px rgba(255,120,160,.18);
+  }
+  .pane-cap em{
+    font-style:normal;font-weight:400;color:#D5AEBB;margin-left:auto;
+    font-size:10px;letter-spacing:.2px;
+  }
+
+  .pane-body{position:relative;flex:1;overflow:hidden;min-height:0;min-width:0}
+  #appBody{display:flex;align-items:center;justify-content:center}
+
+  /* ---------- 单模式：App ---------- */
+  .stage[data-mode="app"] #appBody{
+    background:transparent;
+  }
+
+  /* ---------- 并排模式 ---------- */
+  .stage[data-mode="both"]{display:flex}
+  .stage[data-mode="both"] .view{position:relative;inset:auto}
+  .stage[data-mode="both"] .pane-cap{display:flex}
+  /* 左 = 用户端 App，右 = 运营后台 */
+  #appView{order:1}
+  #divider{order:2}
+  #admView{order:3}
+
+  .stage[data-mode="both"] #admView{background:#FBF7F9}
+  .stage[data-mode="both"] #appView{
+    background:
+      radial-gradient(500px 360px at 22% 10%, #FFE3EE 0%, transparent 60%),
+      radial-gradient(460px 320px at 80% 92%, #FFEAF2 0%, transparent 62%),
+      linear-gradient(160deg,#FFF6F9,#FDEFF4);
+  }
+  .stage[data-mode="both"].stacked{flex-direction:column}
+  .stage[data-mode="both"].stacked #appView{
+    background:linear-gradient(160deg,#FFF6F9,#FDEFF4);
+  }
+  .stage[data-mode="both"].stacked .divider{cursor:row-resize}
+  .stage[data-mode="both"].stacked .divider::before{inset:4px 0}
+  .stage[data-mode="both"].stacked .pane-cap{flex-basis:28px}
+
+  /* 分隔条（并排模式显示，可拖动） */
+  .divider{
+    display:none;order:2;flex:0 0 10px;cursor:col-resize;position:relative;z-index:3;
+    background:#FBF7F9;
+  }
+  .stage[data-mode="both"] .divider{display:block}
+  .stage[data-mode="both"].stacked .divider{cursor:row-resize;flex:0 0 10px}
+  .divider::before{
+    content:"";position:absolute;inset:0 4px;background:#F3E0E9;border-radius:4px;
+  }
+  .divider::after{
+    content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:4px;height:34px;border-radius:4px;background:#FFC9DC;
+  }
+  .divider.drag::after{background:#FF4E82}
+  .stage[data-mode="both"].stacked .divider::after{
+    width:34px;height:4px;
+  }
+
+  /* App 面板：固定手机画布 + 缩放 */
+  #appWrap{
+    width:430px;height:930px;flex:0 0 auto;
+    border-radius:36px;
+    box-shadow:0 30px 70px rgba(232,50,95,.22), 0 8px 22px rgba(232,50,95,.12);
+    overflow:hidden;background:#FFF6F9;
+    transform-origin:center center;
+  }
+  #appFrame{width:100%;height:100%;border:0;display:block}
+
+  /* Admin 面板：铺满或等比缩小 */
+  #admWrap{transform-origin:0 0;overflow:hidden}
+  #admFrame{border:0;display:block;background:#FBF7F9}
+
+  /* 窄窗口时顶栏自适应 */
+  @media (max-width:860px){
+    .brand span{display:none}
+    .seg button kbd{display:none}
+    .seg button{padding:0 12px}
+    .chip{display:none}
+    .link-chip kbd{display:none}
+  }
+  @media (max-width:640px){
+    .brand b{display:none}
+    .seg button{padding:0 10px;font-size:11.5px}
+    .link-chip{font-size:0;gap:0;padding:7px 9px}
+    .link-chip .ld{width:8px;height:8px}
+  }
+</style>
+</head>
+<body>
+
+  <header class="top">
+    <div class="brand">
+      <div class="ic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 20.4s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11.4c0 4.6-7 9-7 9Z" fill="#fff"/></svg>
+      </div>
+      <div><b>贝优芽</b><span>MOM &amp; BABY · ALL IN ONE</span></div>
+    </div>
+
+    <nav class="seg" id="seg">
+      <button id="btnApp" class="on">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="6.5" y="2.6" width="11" height="18.8" rx="2.8" stroke="currentColor" stroke-width="1.9"/><path d="M10.4 5.4h3.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        App 端<kbd>1</kbd>
+      </button>
+      <button id="btnAdmin">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="3.2" y="4" width="17.6" height="16" rx="2.4" stroke="currentColor" stroke-width="1.9"/><path d="M3.2 8.8h17.6" stroke="currentColor" stroke-width="1.9"/><path d="M6.6 12.6h6.2M6.6 16h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        运营后台<kbd>2</kbd>
+      </button>
+      <button id="btnBoth">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="4.4" width="8.4" height="15.2" rx="1.8" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4.4" width="8.4" height="15.2" rx="1.8" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.6v18.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.6 2.2"/></svg>
+        并排预览<kbd>3</kbd>
+      </button>
+    </nav>
+
+    <div class="sp"></div>
+
+    <button class="link-chip" id="aiLinkBtn" title="并排打开：左 App 首页 AI 导购 / 右 运营后台 AI 配置，改配置即时生效">
+      <span class="ld"></span>AI 导购联动<kbd>4</kbd>
+    </button>
+
+    <button class="ai-chip off" id="aiChip" title="查看 / 修改 App 导购的大模型配置">
+      <span class="dt"></span><span id="aiChipTxt">AI 导购 · 未接入</span>
+    </button>
+
+    <div class="chip" id="sizeChip">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3.4" y="5" width="17.2" height="14" rx="2" stroke="currentColor" stroke-width="1.9"/><path d="M8 2.6v4.8M16 2.6v4.8M8 21.4v-2.4M16 21.4v-2.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <span id="sizeTxt">--</span>
+    </div>
+    <button class="fs" id="fsBtn" title="全屏 / 退出全屏">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </header>
+
+  <main class="stage" id="stage" data-mode="app">
+    <div class="view" id="admView">
+      <div class="pane-cap">
+        <span class="dot"></span>运营后台<em>admin.html</em>
+      </div>
+      <div class="pane-body" id="admBody">
+        <div id="admWrap"><iframe id="admFrame" title="运营后台" src="about:blank"></iframe></div>
+      </div>
+    </div>
+    <div class="divider" id="divider" title="拖动调整两侧比例"></div>
+    <div class="view on" id="appView">
+      <div class="pane-cap">
+        <span class="dot"></span>App 端<em>index.html</em>
+      </div>
+      <div class="pane-body" id="appBody">
+        <div id="appWrap"><iframe id="appFrame" title="App 端" src="index.html?v=20261202f"></iframe></div>
+      </div>
+    </div>
+  </main>
+
+<script>
+  const $ = s => document.querySelector(s);
+  const stage = $("#stage");
+  const appView = $("#appView"), admView = $("#admView");
+  const appWrap = $("#appWrap"), appBody = $("#appBody");
+  const admWrap = $("#admWrap"), admBody = $("#admBody"), admFrame = $("#admFrame");
+  const divider = $("#divider");
+
+  /* App 画布固定 430×930（内部 index.html 自带手机壳与自适应）；后台基准宽 1200（商品表格 11 列刚好不裁） */
+  const APP_W = 430, APP_H = 930, ADM_MIN = 1200;
+  let mode = "app", adminLoaded = false;
+  let split = 0.58;        /* 并排（横排）默认后台占比 */
+  let splitTouched = false;/* 用户拖动过就沿用其比例 */
+
+  function loadAdmin(){
+    if(adminLoaded) return;
+    /* 版本参数：避免浏览器复用改造前的旧后台页面（活动数据已改为 MySQL 单表） */
+    admFrame.src = "admin.html?v=20261202l";
+    adminLoaded = true;
+  }
+
+  function applySplit(){
+    if(mode !== "both"){
+      admView.style.flex = "";
+      appView.style.flex = "";
+      return;
+    }
+    const stacked = stage.classList.contains("stacked");
+    const ratio = splitTouched ? split : (stacked ? 0.5 : 0.58);
+    admView.style.flex = `0 0 ${(ratio * 100).toFixed(2)}%`;
+    appView.style.flex = "1 1 0";
+  }
+
+  function setMode(m){
+    if(mode === m) return;
+    mode = m;
+    location.hash = m;
+    if(m !== "app") loadAdmin();
+    $("#btnApp").classList.toggle("on", m === "app");
+    $("#btnAdmin").classList.toggle("on", m === "admin");
+    $("#btnBoth").classList.toggle("on", m === "both");
+    appView.classList.toggle("on", m === "app" || m === "both");
+    admView.classList.toggle("on", m === "admin" || m === "both");
+    stage.dataset.mode = m;
+    document.body.dataset.mode = m;
+    applySplit();
+    layout();
+  }
+
+  function layout(){
+    const W = stage.clientWidth, H = stage.clientHeight;
+    if(mode !== "both") stage.classList.remove("stacked");
+
+    if(mode === "app"){
+      $("#sizeTxt").textContent = `${W} × ${H}`;
+      /* 手机画布等比缩放，完整可见（不放大超过 1 倍保持清晰） */
+      const s = Math.min((W - 44) / APP_W, (H - 44) / APP_H, 1);
+      appWrap.style.transform = `scale(${Math.max(.35, s)})`;
+      resetAdmin();
+    }
+    else if(mode === "admin"){
+      $("#sizeTxt").textContent = `${W} × ${H}`;
+      resetAppScale();
+      layoutAdmin(W, H);
+    }
+    else { /* both 并排 */
+      /* 左右分栏为主：只有极窄竖窗才上下堆叠 */
+      const stacked = W < 480;
+      stage.classList.toggle("stacked", stacked);
+      applySplit();
+
+      const aw = admBody.clientWidth, ah = admBody.clientHeight;
+      const pw = appBody.clientWidth, ph = appBody.clientHeight;
+      $("#sizeTxt").textContent = stacked
+        ? `堆叠 · 后台 ${aw} / App ${pw} 宽`
+        : `并排 · 后台 ${aw} + App ${pw} 宽`;
+
+      /* App 手机：按所在面板大小缩放 */
+      const s = Math.min((pw - 30) / APP_W, (ph - 30) / APP_H, 1);
+      appWrap.style.transform = `scale(${Math.max(.3, s)})`;
+
+      layoutAdmin(aw, ah);
+    }
+  }
+
+  function resetAppScale(){ appWrap.style.transform = "none"; }
+
+  function layoutAdmin(w, h){
+    if(!w || !h) return;
+    if(w < ADM_MIN){
+      /* 面板宽度不足：后台按 1200px 设计宽等比缩小，保证侧栏与表格完整可见 */
+      const s = w / ADM_MIN;
+      admWrap.style.width = ADM_MIN + "px";
+      admWrap.style.height = (h / s) + "px";
+      admFrame.style.width = ADM_MIN + "px";
+      admFrame.style.height = (h / s) + "px";
+      admWrap.style.transform = `scale(${s})`;
+    } else {
+      admWrap.style.width = "100%";
+      admWrap.style.height = "100%";
+      admFrame.style.width = "100%";
+      admFrame.style.height = "100%";
+      admWrap.style.transform = "none";
+    }
+  }
+
+  function resetAdmin(){
+    admWrap.style.width = "";
+    admWrap.style.height = "";
+    admWrap.style.transform = "none";
+    admFrame.style.width = "";
+    admFrame.style.height = "";
+  }
+
+  /* ---------- 分隔条拖动 ---------- */
+  divider.addEventListener("pointerdown", e=>{
+    if(mode !== "both") return;
+    divider.setPointerCapture(e.pointerId);
+    divider.classList.add("drag");
+    const move = ev=>{
+      const r = stage.getBoundingClientRect();
+      const stacked = stage.classList.contains("stacked");
+      /* 后台在右（堆叠时在下）：占比 = 分隔条到右/下边缘的距离 */
+      const v = stacked
+        ? (r.bottom - ev.clientY) / r.height
+        : (r.right - ev.clientX) / r.width;
+      split = Math.min(.85, Math.max(.25, v));
+      splitTouched = true;
+      layout();
+    };
+    divider.addEventListener("pointermove", move);
+    divider.addEventListener("pointerup", ()=>{
+      divider.classList.remove("drag");
+      divider.removeEventListener("pointermove", move);
+    }, { once:true });
+  });
+
+  $("#btnApp").addEventListener("click", ()=>setMode("app"));
+  $("#btnAdmin").addEventListener("click", ()=>setMode("admin"));
+  $("#btnBoth").addEventListener("click", ()=>setMode("both"));
+
+  document.addEventListener("keydown", e=>{
+    if(e.key === "1") setMode("app");
+    else if(e.key === "2") setMode("admin");
+    else if(e.key === "3") setMode("both");
+    else if(e.key === "4") openAiLink();
+  });
+
+  $("#fsBtn").addEventListener("click", ()=>{
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(()=>toast("当前环境不支持全屏"));
+  });
+
+  window.addEventListener("resize", layout);
+  document.addEventListener("fullscreenchange", ()=>setTimeout(layout, 60));
+
+  let toastTimer;
+  function toast(msg){
+    const t = document.createElement("div");
+    t.textContent = msg;
+    t.style.cssText = "position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(43,36,41,.9);color:#fff;font-size:12.5px;padding:10px 18px;border-radius:999px;z-index:99;opacity:0;transition:.25s";
+    document.body.appendChild(t);
+    requestAnimationFrame(()=>{ t.style.opacity = 1; });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>{ t.style.opacity = 0; setTimeout(()=>t.remove(), 300); }, 1600);
+  }
+
+  /* ---------- 大模型配置桥：运营后台 → App 导购 ----------
+     两个 iframe 在 file:// 下互为独立源，父窗口在此做中转。
+     后台是唯一配置来源；App 启动 / 需要跳转时通过消息回连。 */
+  const LLM_KEY = "mama_llm_config";
+  const AI_KEY = "mama_ai_config";
+  let aiCfg = null, aiGuideCfg = null, pendingGoto = false, pendingAiGuide = false;
+  let linkLiveTimer = null, autoOpenPaused = false;
+
+  function cfgState(c){
+    if(!c || !c.model || !c.key) return "off";
+    return c.real ? "real" : "demo";
+  }
+  function shortName(c){
+    return String(c && c.modelName ? c.modelName : "").replace(/\s*·.*$/, "").trim() || "自定义模型";
+  }
+  function updateAiChip(){
+    const k = cfgState(aiCfg), el = $("#aiChip"), t = $("#aiChipTxt");
+    el.className = "ai-chip " + k;
+    t.textContent = k === "off" ? "AI 导购 · 未接入"
+      : k === "real" ? `AI 导购 · ${shortName(aiCfg)}${aiCfg.connected ? " 已连接" : " 真实调用"}`
+      : `AI 导购 · ${shortName(aiCfg)} 演示`;
+    el.title = k === "off" ? "尚未配置大模型，点击前往运营后台设置" : "点击前往运营后台 · 大模型接入";
+  }
+  function pushToApp(cfg){
+    try{ appFrame.contentWindow && appFrame.contentWindow.postMessage({__mama:"llm:sync", config:cfg||null}, "*"); }catch(_){}
+  }
+  /* AI 导购配置桥：后台「设置 - AI 配置 - AI 导购」→ App 首页导购页 */
+  function pushAiToApp(cfg){
+    /* 转发完整配置包：App 导购读 cfg.guide，客服读 cfg.data.service（四场景全量）。
+       旧版直接字段对象载荷仍由 App 端 aiApplyGuide 兜底兼容。 */
+    try{ appFrame.contentWindow && appFrame.contentWindow.postMessage({__mama:"ai:sync", config:cfg||null}, "*"); }catch(_){}
+  }
+  function readAiGuide(){
+    try{
+      const raw = localStorage.getItem(AI_KEY);
+      if(!raw) return null;
+      const p = JSON.parse(raw);
+      return p && p.guide ? p : null;
+    }catch(_){ return null; }
+  }
+  function askAdmin(){
+    if(!adminLoaded) return;
+    try{ admFrame.contentWindow && admFrame.contentWindow.postMessage({__mama:"llm:bridge", type:"request"}, "*"); }catch(_){}
+  }
+  function sendGoto(){
+    postAdmin({__mama:"llm:bridge", type:"gotoSettings"});
+  }
+  function postAdmin(msg){
+    try{ admFrame.contentWindow && admFrame.contentWindow.postMessage(msg, "*"); }catch(_){}
+  }
+  function postApp(msg){
+    try{ appFrame.contentWindow && appFrame.contentWindow.postMessage(msg, "*"); }catch(_){}
+  }
+  function sendAppOpen(){ postApp({__mama:"ai:open", from:"portal"}); }
+  function sendAdminGotoAi(){ postAdmin({__mama:"llm:bridge", type:"gotoAiGuide"}); }
+  /* 一键联动：切到并排 → 左 App 打开导购页 / 右后台定位 AI 配置·AI 导购 */
+  function openAiLink(){
+    const fresh = !adminLoaded;
+    autoOpenPaused = false;
+    if(mode !== "both") setMode("both");
+    if(fresh) pendingAiGuide = true;
+    else sendAdminGotoAi();
+    sendAppOpen();
+    if(aiGuideCfg) pushAiToApp(aiGuideCfg);
+    toast("已并排打开：左 App AI 导购 · 右 运营后台 AI 配置");
+  }
+  function markLinkLive(){
+    const b = $("#aiLinkBtn");
+    if(!b) return;
+    b.classList.add("live");
+    clearTimeout(linkLiveTimer);
+    linkLiveTimer = setTimeout(()=>b.classList.remove("live"), 1400);
+  }
+  function gotoSettings(){
+    const fresh = !adminLoaded;
+    if(fresh) pendingGoto = true;
+    setMode("admin");
+    if(!fresh) sendGoto();
+  }
+
+  window.addEventListener("message", e=>{
+    const d = e.data;
+    if(!d || typeof d !== "object") return;
+    if(d.__mama === "llm:sync" && d.from === "admin"){
+      aiCfg = d.config || null;
+      updateAiChip();
+      pushToApp(aiCfg);
+    }
+    else if(d.__mama === "ai:sync" && d.from === "admin"){
+      aiGuideCfg = d.config || null;
+      pushAiToApp(aiGuideCfg);
+    }
+    else if(d.__mama === "ai:live" && d.from === "admin"){
+      /* 编辑中实时预览：不写本地存储、不刷新任何 iframe，直接推给 App */
+      aiGuideCfg = d.config || null;
+      pushAiToApp(aiGuideCfg);
+      if(mode === "both" && !autoOpenPaused) sendAppOpen();
+      markLinkLive();
+    }
+    else if(d.__mama === "ai:close" && d.from === "app"){
+      /* 用户在 App 里主动关闭导购页：后台继续改配置也不再自动弹开 */
+      autoOpenPaused = true;
+    }
+    else if(d.__mama === "goods:changed" && d.from === "admin"){
+      /* 运营后台保存商品后，转给 App 端重新读取同一份 MySQL 数据 */
+      postApp({__mama:"goods:changed", from:"portal"});
+      toast("商品已保存 · 正在同步到 App");
+    }
+    else if(d.__mama === "feedback:changed" && d.from === "app"){
+      /* App 端提交满意度评价后，转给运营后台刷新 ai效果统计子菜单列表 */
+      postAdmin({__mama:"feedback:changed", from:"portal", submitted:!!d.submitted});
+    }
+    else if(d.__mama === "cs:changed" && d.from === "app"){
+      /* App 端发起转人工后，转给运营后台刷新「客服接待」列表 */
+      postAdmin({__mama:"cs:changed", from:"portal"});
+      toast("用户申请转人工 · 已同步到运营后台");
+    }
+    else if(d.__mama === "ai:request" && d.from === "app"){
+      if(!aiGuideCfg) aiGuideCfg = readAiGuide();
+      pushAiToApp(aiGuideCfg);
+      askAdmin();
+    }
+    else if(d.__mama === "llm:request" && d.from === "app"){
+      if(!aiCfg){
+        try{
+          const raw = localStorage.getItem(LLM_KEY);
+          if(raw){ const p = JSON.parse(raw); if(p && p.model) aiCfg = p; }
+        }catch(_){}
+        updateAiChip();
+      }
+      pushToApp(aiCfg);
+      askAdmin();
+    }
+    else if(d.__mama === "llm:goto" && d.from === "app") gotoSettings();
+  });
+
+  admFrame.addEventListener("load", ()=>{
+    if(!adminLoaded) return;
+    askAdmin();
+    if(pendingGoto){ pendingGoto = false; setTimeout(sendGoto, 80); }
+    if(pendingAiGuide){ pendingAiGuide = false; setTimeout(sendAdminGotoAi, 140); }
+  });
+  appFrame.addEventListener("load", ()=>{
+    if(aiCfg) pushToApp(aiCfg);
+    if(aiGuideCfg) pushAiToApp(aiGuideCfg);
+  });
+  $("#aiChip").addEventListener("click", gotoSettings);
+  $("#aiLinkBtn").addEventListener("click", openAiLink);
+  aiGuideCfg = readAiGuide();
+  updateAiChip();
+
+  /* 初始化：支持 portal.html#admin / portal.html#both 直达 */
+  if(location.hash === "#admin") setMode("admin");
+  else if(location.hash === "#both") setMode("both");
+  else { layout(); }
+  setTimeout(layout, 120);
+</script>
+</body>
+</html>

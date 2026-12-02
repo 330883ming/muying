@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>活动中心 · 贝优芽</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --pink:#F0527E;--pink-deep:#D83C67;--pink-soft:#FFEAF1;
+    --ink:#2A2030;--sub:#6F6478;--muted:#9A8FA3;
+    --line:#F3E1EA;--line-2:#FAEFF5;--bg:#FFF9FB;--surface:#FFFFFF;
+    --price:#E23A5E;
+  }
+  html,body{height:100%}
+  body{
+    margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" on;
+    background:
+      radial-gradient(760px 540px at 6% -8%,#FFE7F0 0%,rgba(255,231,240,0) 62%),
+      radial-gradient(700px 520px at 102% 106%,#F1EAFE 0%,rgba(241,234,254,0) 58%),
+      #F8F0F4;
+    display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  .phone{position:relative;width:390px;height:min(844px,calc(100vh - 48px));
+    background:var(--bg);border-radius:40px;overflow:hidden;
+    display:flex;flex-direction:column;
+    box-shadow:0 0 0 1px rgba(255,255,255,.16) inset,0 0 0 8px rgba(42,35,42,.92),0 30px 60px -26px rgba(74,42,58,.5)}
+  .topbar{height:58px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;
+    border-bottom:1px solid #FBEDF2;background:rgba(255,255,255,.92);backdrop-filter:blur(10px)}
+  .topbar a.back{width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+    color:var(--ink);text-decoration:none;font-size:20px;border-radius:10px;background:#F6EDF2}
+  .topbar b{font-size:16px;color:var(--ink);letter-spacing:.3px}
+  .topbar .sp{flex:1}
+  .topbar .rf{font-size:11.5px;color:#C2395F;border:1px solid #F8CFDE;
+    background:#FFF1F6;padding:6px 12px;border-radius:999px;cursor:pointer;font-family:inherit}
+  .topbar .rf:hover{background:#FFE7F0}
+  .wrapped{flex:1;overflow-y:auto;padding:14px 14px 30px}
+  .sub-tabs{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap}
+  .sub-tabs .st{font-size:11.5px;color:#6F6478;padding:6px 12px;border-radius:999px;
+    border:1px solid var(--line);cursor:pointer;background:#FFFFFF;transition:.16s}
+  .sub-tabs .st:hover{border-color:#F7C3D5;color:#C2395F}
+  .sub-tabs .st.on{color:#FFFFFF;border-color:transparent;background:var(--pink);font-weight:700;
+    box-shadow:0 8px 16px -10px rgba(216,60,103,.7)}
+  .act-list{display:flex;flex-direction:column;gap:10px}
+  .act-card{padding:13px 14px;border-radius:16px;background:linear-gradient(125deg,#FFFFFF,#FFF7FA);
+    border:1px solid #FBEDF2;box-shadow:0 10px 24px -20px rgba(96,58,76,.45)}
+  .act-card .ac-top{display:flex;align-items:center;gap:7px}
+  .act-card .ac-type{font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;
+    background:#FFF1F6;color:#C2395F}
+  .act-card .ac-state{font-size:10px;padding:3px 8px;border-radius:999px;
+    background:#F5F1F4;color:#8C7F94}
+  .act-card .ac-state.on{background:#E9F7F0;color:#0E7A54}
+  .act-card b{display:block;font-size:13.5px;color:var(--ink);margin:8px 0 4px;font-weight:800}
+  .act-card .ac-rule{font-size:12px;color:var(--price);font-weight:700}
+  .act-card .ac-meta{font-size:10.5px;color:#8A7F94;margin-top:6px;line-height:1.65}
+  .act-card .ac-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
+  .act-card .ac-foot span{font-size:10px;color:#9A8FA3}
+  .sk-btn{border:0;background:var(--pink);color:#fff;
+    border-radius:999px;padding:8px 15px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+    font-family:inherit;box-shadow:0 8px 16px -10px rgba(216,60,103,.7)}
+  .sk-btn:hover{background:#E8467A}
+  .sk-btn:disabled{background:#F2E4EB;color:#FFFFFF;box-shadow:none;cursor:default}
+  .sk-btn.mini{padding:6px 12px;font-size:11px}
+  .sub-empty{padding:56px 0;text-align:center;color:#8C7F94;font-size:12px;line-height:2}
+  .sk-label{font-size:10px;color:#A095A8;text-align:center;line-height:1.7;margin-top:12px}
+  .tips{font-size:10px;color:#0E7A54;text-align:center;margin:0 0 10px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="topbar">
+    <a class="back" href="index.html" title="返回首页">‹</a>
+    <b>活动中心</b>
+    <div class="sp"></div>
+    <div class="rf" id="rf">刷新</div>
+  </div>
+  <div class="wrapped" id="body">
+    <div class="sub-empty">正在从数据库同步活动…</div>
+  </div>
+</div>
+
+<script>
+/* 完全独立：不依赖 index.html 的任何脚本，自己读数据库、自己渲染、自己领券 */
+(function(){
+  "use strict";
+  var TABS = ["全部","满减","满折","满赠券","拼团","秒杀","优惠券"];
+  var PROXY = "http://127.0.0.1:8787";
+  var DB_KEY = "mama_db_config";
+  var SESSION_KEY = "mama_app_session";
+  var EXTRA_PREFIX = "mama_app_extra_";
+  var rows = [], tab = "全部", loadedAt = 0, claiming = false;
+  var meta = { level:"普通用户", scope:["普通用户"] };
+  var LV = ["普通用户","会员","白金会员"];
+  /* 等级包含关系：普通用户(全部等级可用) ⊃ 会员(会员及以上) ⊃ 白金会员(仅白金) */
+  function visScope(){
+    return meta.level === "白金会员" ? LV
+      : (meta.level === "会员" ? ["普通用户","会员"] : ["普通用户"]);
+  }
+  function visOK(a){
+    var s = String(a && a.audience || "").trim();
+    if(LV.indexOf(s) < 0) s = "普通用户";
+    return visScope().indexOf(s) >= 0 && String(a && a.state || "") !== "已结束";
+  }
+
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function dbCfg(){
+    var d={}; try{ d=JSON.parse(localStorage.getItem(DB_KEY)||"{}")||{}; }catch(_){}
+    return { host:String(d.host||"127.0.0.1"), port:String(d.port||"3306"),
+      user:String(d.user||"root"), password:String(d.pass||d.password||"m240511"),
+      database:String(d.name||d.database||"mama_shop") };
+  }
+  function session(){
+    try{ var s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");
+      return (s&&s.phone&&s.nickname)?s:null; }catch(_){ return null; }
+  }
+  function phone(){ var s=session(); return s?s.phone:""; }
+  function extra(){
+    var k=phone(), d=null;
+    if(k){ try{ d=JSON.parse(localStorage.getItem(EXTRA_PREFIX+k)||"null"); }catch(_){} }
+    return Object.assign({favs:[],follow:false,coupons:[],addrs:[],balance:0,balanceLog:[],
+      beans:0,beanLog:[],checkin:"",privacy:{rec:1,push:0,birth:1}}, d||{});
+  }
+  function saveExtra(x){ var k=phone(); if(!k)return false;
+    try{ localStorage.setItem(EXTRA_PREFIX+k, JSON.stringify(x)); return true; }catch(_){ return false; } }
+
+  function rule(a){
+    switch(a.type){
+      case "满减": return "满 "+a.threshold+" 减 "+a.off;
+      case "满折": return "满 "+a.threshold+" 享 "+a.discount+" 折";
+      case "满赠券": return "满 "+a.threshold+" 赠 "+a.gift+" 元券";
+      case "拼团": return a.people+" 人成团 ¥"+a.price;
+      case "秒杀": return "秒杀价 ¥"+a.price+" · 库存 "+a.stock;
+      case "优惠券": return "¥"+a.amount+" "+(Number(a.threshold)>0?"满"+a.threshold+"可用":"无门槛");
+    }
+    return "";
+  }
+  function scope(a){
+    var p=[];
+    if(a.audience)p.push(a.audience==="白金会员"?"仅白金会员":(a.audience==="会员"?"会员及以上":"普通用户及以上"));
+    if(a.brand&&a.brand!=="全部品牌")p.push(a.brand);
+    if(a.category&&a.category!=="全部分类")p.push(a.category);
+    if(a.goods&&a.goods!=="全场商品")p.push(a.goods);
+    return p.join(" · ")||"全场通用";
+  }
+  function gotIt(code){
+    var tid="db_"+String(code), now=Date.now();
+    return (extra().coupons||[]).some(function(c){
+      return c.tid===tid && !(c.used) && !(c.expire_at&&Number(c.expire_at)<now); });
+  }
+  function claim(code){
+    if(claiming) return;
+    if(!session()){
+      if(confirm("领券需要先登录，去登录页？")) location.href="index.html";
+      return;
+    }
+    var a=null;
+    for(var i=0;i<rows.length;i++){
+      if(String(rows[i].code)===String(code) && visOK(rows[i])){ a=rows[i]; break; }
+    }
+    if(!a){ alert("该活动不是当前等级可参加的活动"); return; }
+    if(a.state!=="进行中"){ alert("该活动当前不可领取"); return; }
+    if(gotIt(code)){ alert("这张券你已经领过了"); return; }
+    var tid="db_"+String(a.code||a.id);
+    var exp=Date.parse(String(a.end||"")+"T23:59:59");
+    var c={ tid:tid, name:a.name, cond:Number(a.threshold)||0, off:Number(a.amount)||0,
+      got_at:Date.now(), expire_at:isFinite(exp)?exp:Date.now()+30*86400000,
+      used:0, used_at:0, src:"activity" };
+    var x=extra(); x.coupons=x.coupons||[]; x.coupons.push(c);
+    if(!saveExtra(x)){ alert("保存失败，请重试"); return; }
+    claiming=true; render(); claiming=false;
+    alert("已领取："+c.name+"（¥"+c.off+(c.cond?" · 满"+c.cond+"可用":" · 无门槛")+"）");
+  }
+  function goCat(cat){
+    location.href="index.html"+(cat?"#cat="+encodeURIComponent(cat):"");
+  }
+  /* 等级说明：与运营端用户管理 / AI 回答完全同一口径 */
+  function levelTip(){
+    var lv = meta.level || "普通用户";
+    var desc = lv === "白金会员"
+      ? "可参加全部活动（含会员、白金会员专属）"
+      : (lv === "会员"
+        ? "可参加普通用户与会员活动，白金会员专属活动不展示"
+        : "仅展示普通用户可参加的活动，会员 / 白金会员专属活动不展示");
+    return '<div class="tips">当前身份：'+esc(lv)+(session()?"":"（游客）")+' · '+desc+'</div>';
+  }
+  function render(){
+    var body=document.getElementById("body"); if(!body) return;
+    var list=rows.filter(function(a){ return visOK(a) && (tab==="全部"||a.type===tab); });
+    var tabs='<div class="sub-tabs">'+TABS.map(function(t){
+      return '<span class="st '+(tab===t?"on":"")+'" data-tab="'+esc(t)+'">'+esc(t)+'</span>';
+    }).join("")+'</div>';
+    var html;
+    if(!rows.length){
+      html='<div class="sub-empty">正在同步活动…<br><span style="font-size:10px">若长时间无数据，请确认本地服务已启动</span></div>';
+    }else if(!list.length){
+      html='<div class="sub-empty">该分类暂无活动</div>';
+    }else{
+      html='<div class="act-list">'+list.map(function(a){
+        var isCoupon=a.type==="优惠券";
+        var on=a.state==="进行中"||a.state==="未开始";
+        var disabled=isCoupon&&(gotIt(a.code)||a.state!=="进行中");
+        var label=isCoupon?(gotIt(a.code)?"已领取":(a.state==="进行中"?"领取":"未开始")):"去看看";
+        var btn=isCoupon
+          ? '<button class="sk-btn mini" data-claim="'+esc(a.code)+'"'+(disabled?" disabled":"")+'>'+label+'</button>'
+          : '<button class="sk-btn mini" data-go="'+esc(a.category||"")+'">去看看</button>';
+        return '<div class="act-card"><div class="ac-top">'
+          +'<span class="ac-type">'+esc(a.type)+'</span>'
+          +'<span class="ac-state '+(on?"on":"")+'">'+esc(a.state||"进行中")+'</span>'
+          +'<span style="margin-left:auto;font-size:10px;color:#8F84AC">'+esc(a.code||"")+'</span></div>'
+          +'<b>'+esc(a.name)+'</b>'
+          +'<div class="ac-rule">'+esc(rule(a))+'</div>'
+          +'<div class="ac-meta">适用：'+esc(scope(a))+'<br>时间：'+esc(a.start||"—")+' ~ '+esc(a.end||"—")+'</div>'
+          +'<div class="ac-foot"><span>'+(isCoupon?"领取后在「我的优惠券」使用":"活动规则以结算页为准")+'</span>'+btn+'</div></div>';
+      }).join("")+'</div>';
+    }
+    body.innerHTML=tabs+levelTip()+html+'<p class="sk-label">活动数据与运营后台共用 t_activity；仅展示已上架、已显示且当前等级可参加的活动。升级会员后重新打开本页即可看到更多专属活动。</p>';
+    Array.prototype.forEach.call(body.querySelectorAll("[data-tab]"),function(el){
+      el.addEventListener("click",function(){ tab=el.getAttribute("data-tab"); render(); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-claim]"),function(el){
+      el.addEventListener("click",function(){ claim(el.getAttribute("data-claim")); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-go]"),function(el){
+      el.addEventListener("click",function(){ goCat(el.getAttribute("data-go")); });
+    });
+  }
+  function load(){
+    try{
+      var cfg=dbCfg(); cfg.app=1; cfg.phone=phone();
+      fetch(PROXY+"/db/activities",{ method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(cfg), cache:"no-store" })
+        .then(function(r){return r.json();})
+        .then(function(j){
+          if(j&&j.ok&&Array.isArray(j.activities)){
+            rows=j.activities; loadedAt=Date.now();
+            meta.level=j.level||"普通用户";
+            meta.scope=Array.isArray(j.audienceScope)?j.audienceScope:["普通用户"];
+          }
+          render();
+        })
+        .catch(function(){ render(); });
+    }catch(_){ render(); }
+  }
+  /* 从浏览器往返缓存恢复时（可能换了账号）重取，避免展示上一个身份的活动 */
+  window.addEventListener("pageshow",function(e){ if(e && e.persisted){ rows=[]; render(); load(); } });
+  document.getElementById("rf").addEventListener("click",function(){
+    rows=[]; render(); load();
+  });
+  load();
+})();
+</script>
+</body>
+</html>

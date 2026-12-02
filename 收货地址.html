@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>收货地址 · 贝优芽</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,#0D0820,#1A0E38);min-height:100vh;color:#EAFBFF;padding-bottom:40px}
+  .wrap{max-width:480px;margin:0 auto;padding:0 16px}
+  .top{padding:26px 0 18px;text-align:center}
+  .top h1{font-size:20px;letter-spacing:1px}
+  .top p{font-size:12px;color:#8E9CC0;margin-top:6px}
+  .bar{background:rgba(255,255,255,.05);border:1px solid rgba(0,240,255,.18);border-radius:14px;
+    padding:12px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+  .bar label{font-size:12px;color:#8E9CC0;white-space:nowrap}
+  .bar input{flex:1;background:rgba(0,0,0,.25);border:1px solid rgba(0,240,255,.2);border-radius:8px;
+    color:#EAFBFF;font-size:14px;padding:9px 11px;outline:none}
+  .bar input:focus{border-color:#00F0FF}
+  .card{background:rgba(255,255,255,.055);border:1px solid rgba(0,240,255,.14);border-radius:14px;
+    padding:14px 15px;margin-bottom:12px}
+  .a-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .a-top b{font-size:15px;color:#EAFBFF}
+  .a-top span{font-size:11px;color:#93A3C4}
+  .tag{font-size:10px;color:#FF2A6D;border:1px solid rgba(255,42,109,.5);border-radius:6px;padding:1px 6px}
+  .addr-p{color:#B9C6E4;font-size:13px;line-height:1.6;margin:8px 0 12px}
+  .ops{display:flex;gap:8px;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer;border-radius:9px;font-size:12.5px;padding:8px 13px;border:0;transition:.15s}
+  .b1{background:rgba(0,240,255,.14);color:#7FF6FF;border:1px solid rgba(0,240,255,.35)}
+  .b2{background:rgba(255,42,109,.14);color:#FF8FBA;border:1px solid rgba(255,42,109,.4)}
+  .bp{background:linear-gradient(135deg,#FF2A6D,#B14BFF);color:#fff;font-size:14px;padding:12px 0;width:100%;margin-top:6px}
+  button:hover{filter:brightness(1.15)}
+  .empty{text-align:center;color:#8E9CC0;font-size:13px;padding:34px 0;line-height:1.8}
+  .form{margin-top:10px}
+  .fl{font-size:12px;color:#93A3C4;margin:12px 0 5px;display:block}
+  .fi{width:100%;background:rgba(0,0,0,.28);border:1px solid rgba(0,240,255,.2);border-radius:9px;
+    color:#EAFBFF;font-size:14px;padding:11px 12px;outline:none}
+  .fi:focus{border-color:#00F0FF}
+  .chk{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#B9C6E4;margin:14px 0}
+  .back{display:inline-block;color:#7FF6FF;font-size:13px;text-decoration:none;margin-top:14px}
+  #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);
+    background:rgba(20,12,40,.96);border:1px solid rgba(0,240,255,.3);color:#EAFBFF;
+    font-size:13px;padding:11px 20px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;z-index:99}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>收货地址</h1>
+    <p>独立入口 · 可直接查看与添加</p>
+  </div>
+
+  <div class="bar">
+    <label>账号手机号</label>
+    <input id="phone" maxlength="11" inputmode="numeric" placeholder="输入登录手机号">
+  </div>
+
+  <div id="list"></div>
+
+  <div class="card" id="formCard" style="display:none">
+    <div id="formTitle" style="font-size:14px;color:#EAFBFF;margin-bottom:6px">新增地址</div>
+    <div class="form">
+      <label class="fl">收货人姓名</label><input class="fi" id="fName" maxlength="20" placeholder="姓名">
+      <label class="fl">手机号</label><input class="fi" id="fPhone" maxlength="11" inputmode="numeric" placeholder="11 位手机号">
+      <label class="fl">省市区</label><input class="fi" id="fRegion" maxlength="40" placeholder="如：上海市浦东新区">
+      <label class="fl">详细地址</label><input class="fi" id="fDetail" maxlength="80" placeholder="街道、门牌号">
+      <label class="chk"><input type="checkbox" id="fDef"> 设为默认地址</label>
+      <button class="bp" id="saveBtn">保存地址</button>
+      <button class="b1" style="width:100%;margin-top:8px;padding:11px 0" id="cancelBtn">取消</button>
+    </div>
+  </div>
+
+  <button class="bp" id="addBtn" style="margin-top:16px">＋ 新增收货地址</button>
+  <a class="back" href="index.html">← 返回 App</a>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var KEY_PREFIX="mama_app_extra_";
+  var editing=-1;
+
+  function toast(m){
+    var t=$("#toast");t.textContent=m;t.classList.add("on");
+    clearTimeout(t._tm);t._tm=setTimeout(function(){t.classList.remove("on")},1800);
+  }
+  function curPhone(){
+    var p=$("#phone").value.trim();
+    if(!p){
+      try{
+        var s=JSON.parse(localStorage.getItem("mama_app_session")||"null");
+        if(s&&s.phone) p=s.phone;
+      }catch(e){}
+    }
+    return p;
+  }
+  function load(){
+    var p=curPhone();
+    if(!p) return {d:{addrs:[]},p:""};
+    var d=null;
+    try{ d=JSON.parse(localStorage.getItem(KEY_PREFIX+p)||"null"); }catch(e){}
+    if(!d||typeof d!=="object") d={};
+    if(!Array.isArray(d.addrs)) d.addrs=[];
+    return {d:d,p:p};
+  }
+  function save(d){
+    var p=curPhone();
+    if(!p){ toast("请先填账号手机号"); return false; }
+    try{ localStorage.setItem(KEY_PREFIX+p,JSON.stringify(d)); return true; }
+    catch(e){ toast("保存失败："+e.message); return false; }
+  }
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+  function render(){
+    var o=load(), list=o.d.addrs;
+    var box=$("#list");
+    if(!curPhone()){
+      box.innerHTML='<div class="empty">请先填写账号手机号<br>即可查看该账号的地址</div>';
+      return;
+    }
+    if(!list.length){
+      box.innerHTML='<div class="empty">该账号还没有收货地址<br>点下方「新增收货地址」添加一个吧</div>';
+      return;
+    }
+    box.innerHTML=list.map(function(a,i){
+      return '<div class="card">'
+        +'<div class="a-top"><b>'+esc(a.name)+'</b><span>'+esc(a.phone)+'</span>'
+        +(a.def?'<span class="tag">默认</span>':'')+'</div>'
+        +'<div class="addr-p">'+esc(a.region||'')+' '+esc(a.detail||'')+'</div>'
+        +'<div class="ops">'
+        +'<button class="b1" data-act="def" data-i="'+i+'">设为默认</button>'
+        +'<button class="b1" data-act="edit" data-i="'+i+'">编辑</button>'
+        +'<button class="b2" data-act="del" data-i="'+i+'">删除</button>'
+        +'</div></div>';
+    }).join("");
+  }
+  function showForm(idx){
+    editing=idx;
+    var o=load(), a=(idx>=0&&o.d.addrs[idx])?o.d.addrs[idx]:null;
+    $("#formTitle").textContent=a?"编辑地址":"新增地址";
+    $("#fName").value=a?a.name||"":"";
+    $("#fPhone").value=a?a.phone||"":"";
+    $("#fRegion").value=a?a.region||"":"";
+    $("#fDetail").value=a?a.detail||"":"";
+    $("#fDef").checked=!!(a&&a.def);
+    $("#formCard").style.display="block";
+    $("#formCard").scrollIntoView({behavior:"smooth",block:"center"});
+  }
+  function hideForm(){ $("#formCard").style.display="none"; editing=-1; }
+
+  $("#phone").addEventListener("input",function(){ render(); });
+  $("#addBtn").addEventListener("click",function(){
+    if(!curPhone()){ toast("请先填账号手机号"); $("#phone").focus(); return; }
+    showForm(-1);
+  });
+  $("#cancelBtn").addEventListener("click",hideForm);
+  $("#saveBtn").addEventListener("click",function(){
+    var name=$("#fName").value.trim(), phone=$("#fPhone").value.trim(),
+        region=$("#fRegion").value.trim(), detail=$("#fDetail").value.trim(),
+        isDef=$("#fDef").checked;
+    if(!name){ toast("请填收货人姓名"); return; }
+    if(!/^1\d{10}$/.test(phone)){ toast("请填 11 位手机号"); return; }
+    if(!detail){ toast("请填详细地址"); return; }
+    var o=load(), rec={name:name,phone:phone,region:region,detail:detail,def:false};
+    if(editing>=0&&o.d.addrs[editing]){
+      rec.def=isDef; o.d.addrs[editing]=rec;
+    }else{
+      rec.id=Date.now(); rec.def=isDef||o.d.addrs.length===0; o.d.addrs.push(rec);
+    }
+    if(isDef){
+      var last=(editing>=0?editing:o.d.addrs.length-1);
+      o.d.addrs.forEach(function(x,i){ x.def=(i===last); });
+    }
+    if(save(o.d)){ toast("地址已保存"); hideForm(); render(); }
+  });
+  $("#list").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-act]"); if(!b) return;
+    var i=Number(b.dataset.i), act=b.dataset.act, o=load();
+    if(!o.d.addrs[i]) return;
+    if(act==="edit"){ showForm(i); return; }
+    if(act==="del"){
+      if(!confirm("确定删除这个地址？")) return;
+      o.d.addrs.splice(i,1);
+      if(o.d.addrs.length&&!o.d.addrs.some(function(x){return x.def;})) o.d.addrs[0].def=true;
+      save(o.d); toast("地址已删除"); render(); return;
+    }
+    if(act==="def"){
+      o.d.addrs.forEach(function(x,k){ x.def=(k===i); });
+      save(o.d); toast("已设为默认"); render(); return;
+    }
+  });
+
+  // 初始：优先用账号登录手机号
+  try{
+    var s=JSON.parse(localStorage.getItem("mama_app_session")||"null");
+    if(s&&s.phone) $("#phone").value=s.phone;
+  }catch(e){}
+  render();
+})();
+</script>
+</body>
+</html>
