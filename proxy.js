@@ -24,12 +24,44 @@ function pickUpstream(model){
   if (/^deepseek/.test(m)) return UPSTREAMS.deepseek;
   return UPSTREAMS.deepseek;
 }
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
+/* ---------- 安全边界：Host 与 Origin 校验 ----------
+ * 历史问题（已修）：原来是 Access-Control-Allow-Origin: * 且 /db/* 没有任何鉴权，
+ * 意味着你浏览器里随便打开一个网站，它都能跨域 POST 到 127.0.0.1:8787，
+ * 把 /db/ai/model/key 返回的 API Key 明文读走（实测可复现）。
+ *
+ * 现在的规则：
+ *   1) Host 必须是本机回环地址，挡住 DNS rebinding（恶意域名解析到 127.0.0.1）；
+ *   2) 带 Origin 的请求只放行本机同源页面，其余一律 403；
+ *   3) Origin 为 null（file:// 直接双击打开）只允许读取静态资源，
+ *      /db/* 与 /upload/* 仍然拒绝——那条降级路径本来就用不了数据库；
+ *   4) 不带 Origin 的请求照旧放行，curl / 本地脚本 / 冒烟测试不受影响。
+ */
+const PORT_STR = String(PORT);
+const ALLOWED_ORIGINS = new Set([
+  'http://127.0.0.1:' + PORT_STR,
+  'http://localhost:' + PORT_STR,
+  'http://[::1]:' + PORT_STR
+]);
+const ALLOWED_HOSTS = new Set([
+  '127.0.0.1:' + PORT_STR,
+  'localhost:' + PORT_STR,
+  '[::1]:' + PORT_STR
+]);
+const CORS_BASE = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Max-Age': '86400'
+  'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin'
 };
+/* 每个响应按该请求的实际 Origin 回显，不再无脑 *
+ * res.__cors 在请求入口处按 Origin 计算好；没有它时退回不加 CORS 头。 */
+function corsFor(res) {
+  return Object.assign({}, CORS_BASE, (res && res.__cors) || {});
+}
+/* 需要鉴权语义的路径：这些一律不接受 null 来源 */
+function isApiPath(p) {
+  return p.startsWith('/db/') || p.startsWith('/upload/') || p === '/v1/chat/completions';
+}
 const MYSQL_BIN = [
   'D:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysql.exe',
   'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysql.exe',
@@ -72,19 +104,20 @@ function serveStatic(pathname, res) {
   }
   const target = path.join(ROOT, rel);
   const inside = target === ROOT || target.startsWith(ROOT + path.sep);
-  if (!inside) { res.writeHead(403, CORS); return res.end('Forbidden'); }
+  if (!inside) { res.writeHead(403, corsFor(res)); return res.end('Forbidden'); }
   const ext = path.extname(target).toLowerCase();
-  if (!MIME[ext]) { res.writeHead(403, CORS); return res.end('Forbidden'); }
+  if (!MIME[ext]) { res.writeHead(403, corsFor(res)); return res.end('Forbidden'); }
   fs.readFile(target, (err, buf) => {
     if (err) {
-      res.writeHead(404, { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(404, { ...corsFor(res), 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('404 Not found: ' + rel);
     }
-    /* 必须带 CORS：后台可能是用 file:// 双击打开的，这时页面里的 fetch 去取
-       /uploads/xxx.jpg 属于跨域，没有 Access-Control-Allow-Origin 会被浏览器直接拦成
-       「Failed to fetch」——商品图审核就是这么挂的。静态资源本身无凭证，放开 * 即可。 */
+    /* 静态资源保留 CORS：后台若用 file:// 双击打开，页面 fetch 取 /uploads/xxx.jpg
+       属于跨域，没有 Access-Control-Allow-Origin 会被浏览器拦成「Failed to fetch」。
+       现在不再放开 *，而是按请求 Origin 回显：本机同源页面回显该源，
+       file:// 的 null 源也放行（但只限静态资源，见请求入口的 isApiPath 判断）。 */
     res.writeHead(200, {
-      ...CORS,
+      ...corsFor(res),
       'Content-Type': MIME[ext],
       'Cache-Control': 'no-store',
       'Content-Length': buf.length
@@ -94,7 +127,7 @@ function serveStatic(pathname, res) {
 }
 
 function json(res, status, obj) {
-  res.writeHead(status, { ...CORS, 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { ...corsFor(res), 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(obj));
 }
 
@@ -5248,8 +5281,34 @@ const server = http.createServer(async (req, res) => {
   try { u = new URL(req.url, 'http://127.0.0.1:' + PORT); }
   catch (_) { return json(res, 400, { error: { message: 'Bad request URL' } }); }
 
+  /* ---------- Host / Origin 闸门 ----------
+   * 必须在任何路由之前执行：既挡住跨站页面读本机接口，也挡住 DNS rebinding
+   * （恶意域名解析到 127.0.0.1 后，Host 头就是那个域名，不是回环地址）。 */
+  const reqHost = String(req.headers.host || '');
+  if (reqHost && !ALLOWED_HOSTS.has(reqHost)) {
+    res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ ok: false, error: '只接受 127.0.0.1 / localhost 访问' }));
+  }
+  const reqOrigin = String(req.headers.origin || '');
+  if (!reqOrigin) {
+    /* 没有 Origin：curl、本地脚本、冒烟测试。浏览器发出的跨站请求一定带 Origin。 */
+    res.__cors = {};
+  } else if (ALLOWED_ORIGINS.has(reqOrigin)) {
+    res.__cors = { 'Access-Control-Allow-Origin': reqOrigin };
+  } else if (reqOrigin === 'null' && !isApiPath(u.pathname)) {
+    /* file:// 直接双击打开的降级路径：只放行静态资源，/db/* 与 /upload/* 仍然拒绝 */
+    res.__cors = { 'Access-Control-Allow-Origin': 'null' };
+  } else {
+    res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ ok: false, error: '来源不被允许：' + reqOrigin }));
+  }
+
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, CORS);
+    if (!res.__cors || !res.__cors['Access-Control-Allow-Origin']) {
+      res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify({ ok: false, error: '来源不被允许' }));
+    }
+    res.writeHead(204, corsFor(res));
     return res.end();
   }
   if (u.pathname === '/health' && req.method === 'GET') {
@@ -5695,7 +5754,7 @@ const server = http.createServer(async (req, res) => {
       });
       const text = await upstream.text();
       res.writeHead(upstream.status, {
-        ...CORS,
+        ...corsFor(res),
         'Content-Type': upstream.headers.get('content-type') || 'application/json; charset=utf-8'
       });
       res.end(text);

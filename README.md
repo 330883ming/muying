@@ -100,12 +100,26 @@ node tests/smoke.js
 
 ---
 
-## 已知问题（清理时确认，尚未修）
+## 已知问题（清理时确认，尚未全修）
 
-- **`/db/*` 接口无鉴权**：本地服务不校验身份，`/db/employee` 会返回员工登录口令明文。
-- **API Key 会下发到浏览器**：`/db/ai/model/key` 把密钥明文返回前端，再由前端放进 `Authorization` 头。
+- **`/db/*` 接口无鉴权**：本地服务不校验身份，`/db/employee` 会返回员工登录口令明文。（已加 Host/Origin 闸门，见下，但同源页面本身仍无需登录即可调全部接口）
+- **API Key 会下发到浏览器**：`/db/ai/model/key` 把密钥明文返回前端，再由前端放进 `Authorization` 头。（第 2 档待做：改成代理端注入，前端永不接触密钥）
 - **MySQL 口令硬编码**：`m240511` 出现在多个 bat、前端默认值与 SQL 脚本中（故本仓库为**私有**）。
 - **建表来源不唯一**：`init-*.sql` / `upgrade-*.sql` / `proxy.js` 内置自动迁移三处都可能建表。
 - **三张遗留表**：`t_kb_service`、`t_rule_config`、`t_schema_migration` 已无代码使用。
+
+### 安全边界（已收紧的部分）
+
+`proxy.js` 入口加了 Host / Origin 闸门，替代原来的 `Access-Control-Allow-Origin: *`：
+
+| 请求来源 | 结果 |
+|---|---|
+| 本机同源页面（`http://127.0.0.1:8787`、`localhost`） | 放行，回显该 Origin |
+| 其它任何网站的跨域请求（含预检） | **403**，不再能跨站读走 API Key |
+| Host 头不是回环地址（DNS rebinding） | **403** |
+| 不带 Origin（curl / 本地脚本 / 冒烟测试） | 放行 |
+| `Origin: null`（file:// 双击打开） | 只放行静态资源，`/db/*` 与 `/upload/*` 仍 403 |
+
+实测 9 个用例全过，且三个页面 0 条 JS 异常、商品与活动仍正常读库。
 
 > 更完整的改造清单见 `贝优芽_AI能力产品需求文档_V1.0.docx` 的「附录 A：工程现状与 PRD 条款对照」。
