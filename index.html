@@ -4150,8 +4150,7 @@ function cmAiWriteApply() {
   toast("已填入草稿，改完就能发布");
 }
 
-/* 兼容旧入口（动态条上的「去发布」直接进动态表单） */
-function cmOpenPublish() { cmOpenPublishForm("feed"); }
+/* 动态条上的「去发布」直接进动态表单 */
 
 /* ---------- 发布配图：真实上传 ----------
  * 选图 → canvas 压到 1280px 内（JPEG .82）→ POST /upload/img 落盘 → 存相对地址
@@ -7062,10 +7061,6 @@ function aiCtxIsSortOnly(s){
   if(sig.field || sig.dir) return true;
   return aiLimitFromText(t) > 0;
 }
-/* 当前句是否独立成句：新品类 / 新意图 / 较长描述都算独立，不再继承旧排序 */
-function aiCtxStandalone(s){
-  return aiCtxIsNewIntent(s) || aiDetectTopics(s).length > 0 || String(s||"").trim().length > 14;
-}
 /* 数量限制：只要一款 / 只要一个 等，返回数字或 0（不限） */
 function aiLimitFromText(s){
   s = String(s||"");
@@ -7119,11 +7114,6 @@ function aiLastCtx(){
     return null;
   }
   return null;
-}
-/* 兼容旧调用：最近历史里的排序意图 */
-function aiSortFromHistory(){
-  const c = aiLastCtx();
-  return c && c.field ? {field:c.field, dir:c.dir} : null;
 }
 /* 综合上下文生成排序计划：当前输入 > 语义衔接的上文 > 系统提示词 > 默认 */
 function aiSortPlan(userText){
@@ -9612,10 +9602,6 @@ function ordReviewedIds(o){
 function ordUnreviewed(o){
   const done = ordReviewedIds(o);
   return ordItems(o).filter(it => done.indexOf(Number(it.id)) < 0);
-}
-function rvStarsHTML(n){
-  n = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
-  return `${"★".repeat(n)}${"☆".repeat(5 - n)}`;
 }
 function rvItemHTML(it, done){
   const id = Number(it.id);

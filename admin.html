@@ -2308,7 +2308,6 @@ const AI_SCENES = [
 /* 多个 skill.md 可以共存：文件名相同（如都叫 SKILL.md）不代表是同一个技能 */
 const AI_WRITER_SKILL_MAX = 20;
 const AI_SKILL_MAX_BYTES = 64 * 1024;
-function aiWriterSkillsDefault(){ return []; }
 function aiWriterSkillNorm(s, i){
   const o = (s && typeof s === "object") ? s : {};
   return {
@@ -2933,13 +2932,6 @@ async function acAssistSyncFromDb(silent){
     if(!silent) toast("读取小助手配置失败：" + e.message);
     return { ok:false, error:e.message };
   }
-}
-function acAssistReset(){
-  acAssistCfg = null;
-  try{ localStorage.removeItem(AC_ASSIST_STORE); }catch(_){}
-  const cfg = acAssistLoad();
-  acAssistPush([]);   /* 重置后把默认人设推回库，下次别从库里读回旧内容 */
-  return cfg;
 }
 /* 可配置角色：动态取「角色权限管理」里的角色 + 默认兜底 */
 function acAssistRoles(){
@@ -5431,25 +5423,6 @@ function syncLlmField(el){
   }
 }
 
-function applyLlmPreset(id){
-  const m = LLM_MODELS.find(x=>x.id===id) || LLM_MODELS[0];
-  if(id !== "custom"){
-    state.llm.api = m.api;
-    state.llm.ver = m.ver;
-    const api = $("#lcApi"), ver = $("#lcVer"), path = $("#lcPath");
-    if(api) api.value = m.api;
-    if(ver) ver.value = m.ver;
-    /* Base URL 自带版本段（如 /v1）时，路径不再重复写，避免每次都提示「前缀重复」 */
-    let hasVer = false;
-    try{ hasVer = /\/v\d+$/.test(new URL(m.api).pathname.replace(/\/$/,"")); }catch(_){}
-    const np = hasVer ? "/chat/completions" : "/v1/chat/completions";
-    state.llm.path = np;
-    if(path) path.value = np;
-    toast(`已填入 ${m.name} 的默认地址`);
-  }
-  updateLlmModeNote();
-  updateLlmUrlBar();
-}
 
 /* 合并 Base URL 与请求路径，自动消除重复的 /v1 等前缀 */
 function joinLlmUrl(base, path){
@@ -15657,10 +15630,6 @@ async function tierLoad(force){
     tierState.loading = false;
   }
   return tierState.rows;
-}
-async function tierEnsure(){
-  if(!tierState.at || Date.now() - tierState.at > 60000) await tierLoad(true);
-  return tierActive();
 }
 /* 省市 → 城市等级；只用于带出等级与显示，标准本身按等级存 */
 const CITY_DB = {
