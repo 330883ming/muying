@@ -1,6 +1,3 @@
-﻿# 本地诊断产物（非项目内容，DSH 沙箱修复时产生）
-.dsh-acl-diag/
-
 # 操作系统垃圾
 Thumbs.db
 desktop.ini
